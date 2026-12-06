@@ -46,6 +46,21 @@ def test_provenance_marks_sample_text():
                                         locator="unpacker:contains:a/b.exe")) == "sample_text"
 
 
+def test_format_indicators_copying_sample_text_are_not_tool_provenance():
+    """Regression: script/office/lnk indicator excerpts are raw sample text (regex match, URL,
+    macro token) and must be fenced as sample_text, not counted as tool facts."""
+    from malagent.judge.bundle import provenance_of_locator as p
+    assert p("script:indicator:execution:eval_call") == "sample_text"
+    assert p("office:indicator:communication:remote_template") == "sample_text"
+    assert p("office:indicator:communication:IOC:http://x") == "sample_text"
+    assert p("lnk:indicator:execution:suspicious_command") == "sample_text"
+    # tool-computed numbers / fixed strings stay tool facts
+    assert p("script:indicator:anti-analysis:long_line") == "tool"
+    assert p("office:indicator:load-code:rtf_embedded_object") == "tool"
+    assert p("lnk:indicator:anti-analysis:long_arguments") == "tool"
+    assert p("pdf:indicator:execution:JavaScript") == "tool"
+
+
 def test_bundle_core_fields():
     b = build_bundle(_state(), label="malicious", meta={"source": "unit"})
     assert b["schema"] == BUNDLE_SCHEMA

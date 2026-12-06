@@ -32,13 +32,31 @@ _SAMPLE_TEXT_PREFIXES = ("ioc:", "floss:", "unpacker:contains:", "function@", "s
                          "script:excerpt", "office:source", "lnk:target", "lnk:arguments",
                          "pdf:uri")
 
+# Format-triage indicators whose excerpt is the raw regex match / URL / macro token copied out
+# of the sample (format_triage.py _indicator()). They are tool-*detected* but the text is
+# attacker-controlled, so they must be fenced as sample_text and must not satisfy the support
+# gate. The script long_line excerpt is just "<n> chars" (a tool-computed number) and stays tool.
+_SAMPLE_COPIED_INDICATORS = ("script:indicator:", "office:indicator:",
+                             "lnk:indicator:execution:suspicious_command")
+_TOOL_COMPUTED_INDICATORS = ("script:indicator:anti-analysis:long_line",
+                             "office:indicator:load-code:rtf_embedded_object",
+                             "office:indicator:exploitation:equation_editor")
 
-def provenance_of(ev: EvidenceRecord) -> str:
-    if ev.trust == "sample" or ev.locator.startswith(_SAMPLE_TEXT_PREFIXES):
+
+def provenance_of_locator(locator: str, trust: str = "tool") -> str:
+    """Provenance for an evidence item; also used to re-tag already-built bundles."""
+    if trust == "sample" or locator.startswith(_SAMPLE_TEXT_PREFIXES):
         return "sample_text"
-    if ev.trust == "model":
+    if (locator.startswith(_SAMPLE_COPIED_INDICATORS)
+            and not locator.startswith(_TOOL_COMPUTED_INDICATORS)):
+        return "sample_text"
+    if trust == "model":
         return "model"
     return "tool"
+
+
+def provenance_of(ev: EvidenceRecord) -> str:
+    return provenance_of_locator(ev.locator, ev.trust)
 
 
 def _format_of(state: AnalysisState) -> str:
