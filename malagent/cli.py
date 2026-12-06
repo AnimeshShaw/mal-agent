@@ -319,6 +319,9 @@ def main(argv=None):
     p.add_argument("--judge-model", default=None,
                    help="adjudicator for --fusion-mode judge, '<provider>:<model>', e.g. "
                         "ollama:qwen3:8b or anthropic:claude-sonnet-4-6 (cloud needs egress)")
+    p.add_argument("--no-auto-tools", action="store_true",
+                   help="do not auto-discover locally installed assets (EMBER model, YARA rules, "
+                        "DIE, IOC blocklists); only use what the environment variables name")
     p.add_argument("--binary", action="store_true",
                    help="always answer malicious or benign: resolve 'suspicious'/'undetermined' "
                         "with a fixed deterministic rule (the original label and the reason are "
@@ -332,6 +335,11 @@ def main(argv=None):
     if not Path(args.path).exists():
         print(f"error: {args.path} not found", file=sys.stderr)
         return 2
+
+    if not args.no_auto_tools:
+        from .localdefaults import apply_local_defaults
+        for var, where in apply_local_defaults().items():
+            print(f"[mal-agent] {var} not set -> using {where}", file=sys.stderr)
 
     policy = EgressPolicy(allow_cloud=not args.no_cloud,
                           allow_pseudocode_egress=args.allow_pseudocode_egress)

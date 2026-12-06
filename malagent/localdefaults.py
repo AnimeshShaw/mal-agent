@@ -10,6 +10,7 @@ unaffected. Opt out with MAL_AGENT_NO_LOCAL_DEFAULTS=1.
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 from typing import Optional
 
@@ -18,6 +19,7 @@ _REPO = Path(__file__).resolve().parent.parent
 # env var -> (path relative to a tools root, ...)
 _TOOLS_ASSETS = {
     "EMBER_MODEL_PATH": ("ember-models/EMBER2024_all.model", "ember-models/EMBER2024_PE.model"),
+    "YARA_RULES_PATH": ("yara-forge-core/packages/core/yara-rules-core.yar", "yara-rules"),
     # KNOWN_GOOD_HASHES_PATH is deliberately NOT auto-discovered: an allowlist makes a hash
     # benign unconditionally, so a file planted in a shared location would whitelist malware.
     # It stays explicit opt-in (set the env var yourself).
@@ -60,4 +62,11 @@ def apply_local_defaults(environ: Optional[dict] = None, roots: Optional[list[Pa
         if hit:
             env[var] = str(hit)
             applied[var] = str(hit)
+    # Detect It Easy's CLI (`diec`) is found via PATH; add its folder for this process only.
+    if not shutil.which("diec", path=env.get("PATH")):
+        exe = "diec.exe" if os.name == "nt" else "diec"
+        hit = next((r / "die" / exe for r in roots if (r / "die" / exe).is_file()), None)
+        if hit:
+            env["PATH"] = str(hit.parent) + os.pathsep + env.get("PATH", "")
+            applied["PATH"] = f"{hit.parent} (for diec)"
     return applied

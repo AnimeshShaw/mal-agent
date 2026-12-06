@@ -51,6 +51,19 @@ def test_valid_signature_raises_the_bar_but_does_not_exempt(monkeypatch):
     assert finalize_binary(_state(4), _undet(_state(4))).verdict == "malicious"
 
 
+def test_local_defaults_find_yara_rules_and_diec(tmp_path):
+    exe = "diec.exe" if os.name == "nt" else "diec"
+    (tmp_path / "die").mkdir()
+    (tmp_path / "die" / exe).write_text("x")
+    rules = tmp_path / "yara-forge-core" / "packages" / "core"
+    rules.mkdir(parents=True)
+    (rules / "yara-rules-core.yar").write_text("rule a { condition: false }")
+    env = {"PATH": ""}
+    got = apply_local_defaults(env, roots=[tmp_path], repo=tmp_path)
+    assert env["YARA_RULES_PATH"].endswith("yara-rules-core.yar")
+    assert "PATH" in got and str(tmp_path / "die") in env["PATH"]
+
+
 def test_known_good_allowlist_is_never_auto_discovered(tmp_path):
     (tmp_path / "known_good_hashes.csv").write_text("x")
     env = {}
