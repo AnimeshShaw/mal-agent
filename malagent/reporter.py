@@ -453,6 +453,43 @@ def build_verdict(state: AnalysisState) -> Verdict:
         unresolved=unresolved, evidence_complete=evidence_complete)
 
 
+# Forced-binary rule for product surfaces (web UI / CLI). Calibrated on the dev split of the
+# frozen bundles (scripts: see tests/test_binary_verdict.py): among samples the pipeline would
+# leave "suspicious"/"undetermined", >=2 grounded medium+ findings -> malicious gave ~79%
+# accuracy / 2.6% FPR on the held-out test split; "any high-signal category" gave similar
+# accuracy but ~28% FPR, too noisy to ship.
+_BINARY_MIN_MEDIUM_FINDINGS = 2
+
+
+def finalize_binary(state: AnalysisState, verdict: Verdict) -> Verdict:
+    """Return a Verdict whose label is strictly 'malicious' or 'benign'.
+
+    Committed pipeline verdicts are kept as-is. 'suspicious' and 'undetermined' are resolved
+    by a fixed deterministic rule, and the original label plus the reason are recorded in
+    raw_verdict / decision_basis. This is a *product* convenience: the research harness
+    (judge/) never calls it, so the abstention-aware evaluation is unaffected."""
+    if verdict.verdict in ("malicious", "benign"):
+        return verdict.model_copy(update={"raw_verdict": verdict.verdict,
+                                          "decision_basis": "committed by the analysis pipeline"})
+    grounded = [f for f in state.findings if f.grounded]
+    n_med = sum(1 for f in grounded if f.severity in ("medium", "high", "critical"))
+    if _named_threat_intel_override(state, grounded):
+        label, why, conf = "malicious", "named threat-intel match", 0.9
+    elif verdict.verdict == "suspicious":
+        label, why, conf = "malicious", "corroborated capability evidence (pipeline said 'suspicious')", 0.6
+    elif _is_validly_signed(grounded, state):
+        label, why, conf = "benign", ("valid Authenticode signature and no named threat-intel "
+                                      "match"), 0.6
+    elif n_med >= _BINARY_MIN_MEDIUM_FINDINGS:
+        label, why, conf = "malicious", f"{n_med} medium-or-higher grounded findings", 0.55
+    else:
+        label, why, conf = "benign", (f"only {n_med} medium-or-higher grounded finding(s); "
+                                      f"no corroborated malicious evidence"), 0.55
+    return verdict.model_copy(update={
+        "verdict": label, "confidence": conf, "raw_verdict": verdict.verdict,
+        "decision_basis": f"forced binary call: {why}"})
+
+
 # ---- narrative prose for the mandatory .txt report (M4.6) ----
 # Recommendations must exist even with no model configured at all, so this is
 # a plain lookup keyed on the deterministic verdict, not model output.

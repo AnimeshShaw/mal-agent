@@ -229,6 +229,12 @@ export function LaneStrip({ run }: { run: RunDetail }) {
           </div>
         </div>
         <p className="mt-2 text-ink-2">{verdict.line}</p>
+        {v.decision_basis && (
+          <p className="mt-1 text-sm text-ink-3">
+            {v.raw_verdict && v.raw_verdict !== v.verdict ? `Pipeline said "${v.raw_verdict}". ` : ""}
+            {v.decision_basis}.
+          </p>
+        )}
         <p className="mt-2 flex gap-1.5 text-sm text-ink-3">
           <ShieldCheck weight="bold" className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>Decided by: {run.fusion_mode_label}</span>

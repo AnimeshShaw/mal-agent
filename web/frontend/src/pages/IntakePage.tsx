@@ -32,7 +32,7 @@ export function IntakePage() {
   const [path, setPath] = useState("");
   const [mode, setMode] = useState<FusionMode>(() => readLocal("malagent.mode", "simple"));
   const [judgeModel, setJudgeModel] = useState<string>(() => readLocal("malagent.judge", ""));
-  const [narrative, setNarrative] = useState<boolean>(() => readLocal("malagent.narrative", false));
+  const [narrative, setNarrative] = useState<boolean>(() => readLocal("malagent.narrative", true));
   const [localOnly, setLocalOnly] = useState<boolean>(() => readLocal("malagent.localOnly", true));
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);

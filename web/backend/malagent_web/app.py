@@ -109,7 +109,7 @@ def create_app(frontend_dist: Optional[Path] = None, *, store: Optional[runs.Run
         file: Optional[UploadFile] = None,
         fusion_mode: str = Form(default="simple"),
         judge_model: Optional[str] = Form(default=None),
-        enable_models: bool = Form(default=False),
+        enable_models: bool = Form(default=True),
         no_cloud: bool = Form(default=True),
     ):
         if fusion_mode not in _FUSION_MODES:
@@ -161,6 +161,7 @@ def create_app(frontend_dist: Optional[Path] = None, *, store: Optional[runs.Run
         run = runs.start_run(target_path, filename=filename, detail_fn=build_detail,
                              cleanup_dir=cleanup_dir, fusion_mode=fusion_mode,
                              judge_model=judge_model or None, enable_models=enable_models,
+                             binary=True,
                              policy=EgressPolicy(allow_cloud=not no_cloud))
         return {"run_id": run.run_id, "status": run.status}
 

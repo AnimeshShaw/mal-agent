@@ -20,6 +20,9 @@ def _web_backend_dir() -> Path:
 
 
 def run(host: str = "127.0.0.1", port: int = 8765) -> None:
+    from .localdefaults import apply_local_defaults
+    for var, path in apply_local_defaults().items():
+        print(f"[mal-agent] {var} not set -> using {path}")
     backend_dir = _web_backend_dir()
     if str(backend_dir) not in sys.path:
         sys.path.insert(0, str(backend_dir))

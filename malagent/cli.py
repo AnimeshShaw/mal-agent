@@ -319,6 +319,10 @@ def main(argv=None):
     p.add_argument("--judge-model", default=None,
                    help="adjudicator for --fusion-mode judge, '<provider>:<model>', e.g. "
                         "ollama:qwen3:8b or anthropic:claude-sonnet-4-6 (cloud needs egress)")
+    p.add_argument("--binary", action="store_true",
+                   help="always answer malicious or benign: resolve 'suspicious'/'undetermined' "
+                        "with a fixed deterministic rule (the original label and the reason are "
+                        "kept in verdict.json as raw_verdict / decision_basis)")
     p.add_argument("--out", default="./mal-agent-reports",
                    help="dir to write report.md + verdict.json + the mandatory report.txt "
                         "(default: ./mal-agent-reports; always written, files are namespaced "
@@ -336,7 +340,7 @@ def main(argv=None):
     state, verdict, report_md, report_txt, report_html, audit = analyze(
         args.path, provenance=prov, policy=policy, enable_models=args.enable_models,
         local_model=args.local_model, escalation_provider=args.escalation_provider,
-        fusion_mode=args.fusion_mode, judge_model=args.judge_model)
+        fusion_mode=args.fusion_mode, judge_model=args.judge_model, binary=args.binary)
 
     print(report_md)
     print(f"\n[audit] chain intact: {audit.verify()}  records: {len(audit.records)}")

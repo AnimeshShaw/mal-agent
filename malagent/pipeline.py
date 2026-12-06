@@ -69,6 +69,7 @@ def analyze(path: str, *, provenance: Optional[Provenance] = None,
             escalation_model: Optional[str] = "claude-sonnet-4-6",
             fusion_mode: str = "simple",
             judge_model: Optional[str] = None,
+            binary: bool = False,
             progress_cb: Optional[Callable[[str], None]] = None):
     repo = get_repository()
     run_id = new_run_id()
@@ -89,6 +90,9 @@ def analyze(path: str, *, provenance: Optional[Provenance] = None,
     if fusion_mode == "judge":
         adjudicate_state(state, _judge_provider(judge_model, state.policy), audit=audit)
     verdict = build_verdict(state)
+    if binary:
+        from .reporter import finalize_binary
+        verdict = finalize_binary(state, verdict)
     audit.log("verdict", verdict=verdict.verdict, confidence=verdict.confidence)
     repo.save_run(state, verdict)
     report_md = render_markdown(state, verdict)

@@ -19,6 +19,8 @@ export interface Verdict {
   unresolved: string[];
   evidence_complete: boolean;
   generated_at: string;
+  raw_verdict?: string | null;
+  decision_basis?: string | null;
 }
 
 export interface ToolFinding {

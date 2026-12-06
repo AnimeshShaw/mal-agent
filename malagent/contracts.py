@@ -173,6 +173,11 @@ class Verdict(BaseModel):
     unresolved: list[str] = Field(default_factory=list)
     evidence_complete: bool = False
     generated_at: datetime = Field(default_factory=now)
+    # Product-surface binary call (reporter.finalize_binary). `verdict` above becomes the
+    # forced malicious/benign answer; the pipeline's own label and the reason it was
+    # forced are kept here so nothing is hidden. Research code never sets these.
+    raw_verdict: Optional[str] = None
+    decision_basis: Optional[str] = None
 
 
 # ---- audit (D13) ----
