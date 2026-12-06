@@ -72,7 +72,7 @@ def _resolve_server_path(raw: str) -> str:
     default_root = os.path.splitdrive(resolved)[0] + os.sep
     root = os.path.realpath(os.getenv("MAL_AGENT_WEB_PATH_ROOT") or default_root)
     prefix = root if root.endswith(os.sep) else root + os.sep
-    if not (resolved + os.sep).startswith(prefix):
+    if not resolved.startswith(prefix):
         raise HTTPException(status_code=403, detail="path is outside the allowed directory")
     if not os.path.isfile(resolved):
         raise HTTPException(status_code=400, detail=f"{raw} not found")
