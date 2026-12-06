@@ -7,6 +7,8 @@ Arms (all on the same bundles):
   Gate          deterministic corroboration gate, EMBER removed
   LLM-alone[m]  judge m's verdict on every sample
   Hybrid[m]     EMBER-alone, except routed hard cases take judge m's verdict
+  All-malicious / Rule(any medium+) / EMBER+Rule / EMBER+FormatMajority   non-LLM comparators:
+                the same structure as Hybrid with a trivial rule instead of the judge
 """
 from __future__ import annotations
 import json
@@ -43,13 +45,41 @@ def main_verdicts(results: list[dict], variant: str = "main:provenance") -> dict
     return {r["sha256"]: r["result"] for r in results if r.get("variant") == variant}
 
 
-def arm_predictions(bundles: list[dict], judge_results: dict[str, list[dict]]) -> dict:
-    arms = {"EMBER-alone": {}, "CGEF": {}, "Gate": {}}
+def rule_verdict(b: dict) -> str:
+    """No-LLM comparator: malicious iff the deterministic triage raised any finding above 'low'."""
+    return "malicious" if any(f["severity"] not in ("info", "low") for f in b["findings"]) else "benign"
+
+
+def format_majority(fit_bundles: list[dict]) -> dict:
+    """Majority label per file format on the fitting (dev) split; unseen formats -> malicious."""
+    c = defaultdict(Counter)
+    for b in fit_bundles:
+        c[b.get("format")][b["label"]] += 1
+    return {fmt: ("malicious" if n["malicious"] >= n["benign"] else "benign") for fmt, n in c.items()}
+
+
+def arm_predictions(bundles: list[dict], judge_results: dict[str, list[dict]],
+                    fit_bundles: Optional[list[dict]] = None) -> dict:
+    """fit_bundles (the dev split) is used only to fit the Format-majority comparator."""
+    arms = {"EMBER-alone": {}, "CGEF": {}, "Gate": {}, "All-malicious": {},
+            "Rule(any medium+)": {}, "EMBER+Rule": {}}
+    fm = format_majority(fit_bundles) if fit_bundles else None
+    if fm is not None:
+        arms["EMBER+FormatMajority"] = {}
     for b in bundles:
         bl = b["baselines"]
-        arms["EMBER-alone"][b["sha256"]] = bl["simple"]["verdict"]
-        arms["CGEF"][b["sha256"]] = bl["cgef"]["verdict"]
-        arms["Gate"][b["sha256"]] = bl["gate"]["verdict"]
+        sha = b["sha256"]
+        arms["EMBER-alone"][sha] = bl["simple"]["verdict"]
+        arms["CGEF"][sha] = bl["cgef"]["verdict"]
+        arms["Gate"][sha] = bl["gate"]["verdict"]
+        # Non-LLM comparators: same EMBER/routing structure as Hybrid, with a trivial rule in place of the judge.
+        arms["All-malicious"][sha] = "malicious"
+        arms["Rule(any medium+)"][sha] = rule_verdict(b)
+        routed = route(b).routed
+        arms["EMBER+Rule"][sha] = rule_verdict(b) if routed else bl["simple"]["verdict"]
+        if fm is not None:
+            arms["EMBER+FormatMajority"][sha] = (fm.get(b.get("format"), "malicious") if routed
+                                                 else bl["simple"]["verdict"])
     for model, results in judge_results.items():
         mv = main_verdicts(results)
         if not mv:
@@ -264,7 +294,8 @@ def build_report(bundles: list[dict], results_by_model: dict[str, list[dict]],
                  split: Optional[str] = "test") -> dict:
     sel = [b for b in bundles if split is None or (b.get("meta") or {}).get("split") == split]
     by_sha = {b["sha256"]: b for b in bundles}
-    arms = arm_predictions(sel, results_by_model)
+    dev = [b for b in bundles if (b.get("meta") or {}).get("split") == "dev"]
+    arms = arm_predictions(sel, results_by_model, fit_bundles=dev or None)
     rep = {"split": split, "dataset": dataset_table(bundles), "routing": routing_table(sel),
            "main": {name: main_table(bs, arms) for name, bs in subsets(sel).items()},
            "per_group": per_group_table(sel, arms), "paired_vs_ember": paired_tests(sel, arms),

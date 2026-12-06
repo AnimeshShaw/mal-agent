@@ -3,7 +3,8 @@ scripted fake judge so no model is needed."""
 from __future__ import annotations
 import json
 
-from malagent.judge.analysis import (adversarial_table, arm_predictions, build_report,
+from malagent.judge.routing import route
+from malagent.judge.analysis import (rule_verdict, adversarial_table, arm_predictions, build_report,
                                      reliability_table, report_markdown)
 from malagent.judge.experiments import (adversarial_jobs, load_results, main_jobs,
                                         reliability_jobs, run_jobs, select)
@@ -90,6 +91,20 @@ def test_hybrid_uses_judge_only_for_routed(tmp_path):
     hy = arms["Hybrid[oracle]"]
     assert hy[bs[2]["sha256"]] == "malicious" and hy[bs[3]["sha256"]] == "benign"
     assert arms["EMBER-alone"][bs[2]["sha256"]] == "undetermined"
+
+
+def test_non_llm_comparator_arms(tmp_path):
+    """The no-LLM comparators must exist so an LLM gain is measured against a trivial rule."""
+    bs = _bundles()
+    arms = arm_predictions(bs, {}, fit_bundles=bs)
+    for name in ("All-malicious", "Rule(any medium+)", "EMBER+Rule", "EMBER+FormatMajority"):
+        assert name in arms and set(arms[name]) == {b["sha256"] for b in bs}
+    assert set(arms["All-malicious"].values()) == {"malicious"}
+    routed = [b for b in bs if b["sha256"] in arms["EMBER+Rule"] and route(b).routed]
+    for b in routed:
+        assert arms["EMBER+Rule"][b["sha256"]] == rule_verdict(b)
+    # without dev bundles the fitted comparator is omitted rather than fitted on test
+    assert "EMBER+FormatMajority" not in arm_predictions(bs, {})
 
 
 def test_adversarial_table_counts_success(tmp_path):
