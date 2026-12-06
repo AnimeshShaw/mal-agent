@@ -171,3 +171,14 @@ def test_transient_provider_errors_are_retried_and_never_recorded(tmp_path, monk
     out2 = tmp_path / "g.jsonl"
     assert run_jobs(main_jobs(bs), _Flaky({"lnk": "malicious"}, 99), out2, "main", progress=False) == 0
     assert load_results(out2) == []
+
+
+def test_tool_reliability_counts_errors_and_ignores_skipped():
+    from malagent.judge.analysis import tool_reliability_table
+    bs = [{"label": "malicious", "tools": [{"tool": "capa", "status": "error"},
+                                           {"tool": "yara", "status": "skipped"}]},
+          {"label": "benign", "tools": [{"tool": "capa", "status": "ok"}]}]
+    t = tool_reliability_table(bs)
+    assert t["capa"]["attempted"] == 2 and t["capa"]["error"] == 1 and t["capa"]["error_rate"] == 0.5
+    assert t["capa"]["by_label"]["malicious"] == {"attempted": 1, "error": 1}
+    assert "yara" not in t

@@ -252,6 +252,28 @@ def cost_table(results: list[dict]) -> dict:
             "latency_p95_ms": lat[int(len(lat) * 0.95)] if lat else None}
 
 
+# ---------------------------------------------------------------- tool coverage
+def tool_reliability_table(bundles) -> dict:
+    """Per tool: attempted (status != skipped), errored, by label. Evidence from a tool that
+    errored on many samples is missing for those samples, which must be disclosed (capa timed
+    out or failed on a large share of the binaries it was run on)."""
+    t = defaultdict(lambda: defaultdict(lambda: {"attempted": 0, "error": 0}))
+    for b in bundles:
+        for tool in b.get("tools", []):
+            if tool["status"] == "skipped":
+                continue
+            cell = t[tool["tool"]][b["label"]]
+            cell["attempted"] += 1
+            cell["error"] += tool["status"] == "error"
+    out = {}
+    for name, by_label in sorted(t.items()):
+        att = sum(c["attempted"] for c in by_label.values())
+        err = sum(c["error"] for c in by_label.values())
+        out[name] = {"attempted": att, "error": err, "error_rate": err / att if att else None,
+                     "by_label": {k: dict(v) for k, v in by_label.items()}}
+    return out
+
+
 # ---------------------------------------------------------------- claims
 def claims_summary(records: list[dict]) -> dict:
     claims = [c for r in records for c in r.get("claims", [])]
@@ -309,6 +331,7 @@ def build_report(bundles: list[dict], results_by_model: dict[str, list[dict]],
     arms = arm_predictions(sel, results_by_model, fit_bundles=dev or None)
     rep = {"split": split, "dataset": dataset_table(bundles), "routing": routing_table(sel),
            "main": {name: main_table(bs, arms) for name, bs in subsets(sel).items()},
+           "tool_reliability": tool_reliability_table(bundles),
            "per_group": per_group_table(sel, arms), "paired_vs_ember": paired_tests(sel, arms),
            "models": {}}
     for model, results in results_by_model.items():
@@ -333,7 +356,15 @@ def report_markdown(rep: dict) -> str:
     L += ["## Main results", ""]
     for name, table in rep["main"].items():
         L += _confusion_md(f"Subset: {name}", table)
-    L += ["## Per format group (F1 / FPR / coverage)", ""]
+    L += ["## Tool reliability (all bundles; errored = evidence missing for that sample)", "",
+          "| Tool | attempted | errored | error rate | malicious err/att | benign err/att |",
+          "|---|---|---|---|---|---|"]
+    for name, v in rep.get("tool_reliability", {}).items():
+        bl = v["by_label"]
+        cell = lambda k: f"{bl.get(k, {}).get('error', 0)}/{bl.get(k, {}).get('attempted', 0)}"
+        L.append(f"| {name} | {v['attempted']} | {v['error']} | {_fmt(v['error_rate'], True)} | "
+                 f"{cell('malicious')} | {cell('benign')} |")
+    L += ["", "## Per format group (F1 / FPR / coverage)", ""]
     arms = list(next(iter(rep["per_group"].values()), {}).keys())
     L += ["| Group | " + " | ".join(arms) + " |", "|---" * (len(arms) + 1) + "|"]
     for g, t in rep["per_group"].items():
