@@ -39,9 +39,9 @@ the numeric score behind the verdict is computed **deterministically**,
 never by an LLM's opinion.
 
 <p align="center">
-  <img src="docs/assets/web-ui-report.png" alt="mal-agent web UI: a real analysis report showing an UNDETERMINED verdict, per-tool coverage, and evidence with corroboration counts" width="100%">
+  <img src="docs/assets/web-ui-report.png" alt="mal-agent web UI: a real analysis report showing a BENIGN answer with its reason and a LOW COVERAGE note, per-tool coverage, and evidence" width="100%">
 </p>
-<p align="center"><sub>The local web UI (<code>mal-agent web</code>) on a real run — every tool shown as ran/skipped, every finding tagged, the verdict always explained, never guessed.</sub></p>
+<p align="center"><sub>The local web UI (<code>mal-agent web</code>) on a real run — every tool shown as ran/skipped, every finding tagged, always a yes/no answer, and the reason for it (here the pipeline was unsure, so a fixed rule chose, and the card says so).</sub></p>
 
 ## Why MAL-AGENT
 
