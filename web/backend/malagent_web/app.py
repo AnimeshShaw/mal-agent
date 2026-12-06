@@ -57,6 +57,30 @@ def _judge_models() -> list[str]:
     return ["ollama:qwen3:8b", "ollama:gemma4:12b"]
 
 
+def _resolve_server_path(raw: str) -> str:
+    """Normalise a user-supplied server-side path and refuse anything unsafe.
+
+    Only reachable when server paths are enabled (loopback, or the explicit
+    MAL_AGENT_WEB_ALLOW_SERVER_PATHS=1). The path is resolved (symlinks and ``..``
+    removed) and must be a regular file; when MAL_AGENT_WEB_PATH_ROOT is set it must also
+    live under that directory."""
+    if "\x00" in raw:
+        raise HTTPException(status_code=400, detail="invalid path")
+    resolved = os.path.realpath(os.path.normpath(raw))
+    root = os.getenv("MAL_AGENT_WEB_PATH_ROOT")
+    if root:
+        root_real = os.path.realpath(root)
+        try:
+            inside = os.path.commonpath([resolved, root_real]) == root_real
+        except ValueError:  # different drives
+            inside = False
+        if not inside:
+            raise HTTPException(status_code=403, detail="path is outside the allowed directory")
+    if not os.path.isfile(resolved):
+        raise HTTPException(status_code=400, detail=f"{raw} not found")
+    return resolved
+
+
 def create_app(frontend_dist: Optional[Path] = None, *, store: Optional[runs.RunStore] = None,
                allow_server_paths: bool = True, token: Optional[str] = None,
                max_upload_mb: int = 200) -> FastAPI:
@@ -151,9 +175,8 @@ def create_app(frontend_dist: Optional[Path] = None, *, store: Optional[runs.Run
             if not allow_server_paths:
                 raise HTTPException(status_code=403,
                                     detail="server-side paths are disabled on this deployment")
-            if not Path(path).is_file():
-                raise HTTPException(status_code=400, detail=f"{path} not found")
-            target_path, filename = path, Path(path).name
+            target_path = _resolve_server_path(path)
+            filename = Path(target_path).name
         else:
             raise HTTPException(status_code=400, detail="either 'path' or 'file' is required")
 

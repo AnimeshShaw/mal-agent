@@ -218,6 +218,8 @@ def check_ember() -> CheckResult:
         return CheckResult("ember_classifier", "WARN", f"EMBER_MODEL_PATH={path} set but missing")
     try:
         import lightgbm as lgb
+        from .ember_classifier import _signify_compat
+        _signify_compat()
         import thrember  # noqa: F401
     except Exception:
         return CheckResult("ember_classifier", "WARN",

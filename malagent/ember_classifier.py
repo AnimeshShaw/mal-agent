@@ -17,6 +17,40 @@ from .tools import _artifact, _id
 from .unpacker import extract_files
 
 
+def _signify_compat() -> None:
+    """Let an unmodified thrember run on a patched signify.
+
+    thrember does ``from signify.authenticode import SignedPEFile`` and calls
+    ``iter_signed_datas()``. signify >= 0.9.2 (the releases that fix the published
+    privilege-escalation CVE) moved the class to ``signify.authenticode.signed_file`` and
+    renamed that method ``iter_embedded_signatures()``; the objects it yields expose the same
+    ``signer_info`` / ``certificates`` attributes thrember reads (certificates as a list). Must run before
+    ``import thrember``."""
+    try:
+        import signify.authenticode as _auth
+        if hasattr(_auth, "SignedPEFile"):
+            return
+        from signify.authenticode.signed_file import SignedPEFile as _New
+
+        class _SignedData:
+            """thrember slices ``certificates``; 0.9.x returns a set-like store."""
+            def __init__(self, inner):
+                self._inner = inner
+                self.certificates = list(inner.certificates)
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+        class SignedPEFile(_New):
+            def iter_signed_datas(self):
+                for sig in self.iter_embedded_signatures():
+                    yield _SignedData(sig)
+
+        _auth.SignedPEFile = SignedPEFile
+    except Exception:
+        pass
+
+
 def _import_thrember():
     """Isolated so tests can monkeypatch it the same way
     tests/test_pe_header_tool.py monkeypatches pefile.PE -- avoids needing
@@ -24,6 +58,7 @@ def _import_thrember():
     installed in every test environment."""
     try:
         import lightgbm as lgb
+        _signify_compat()
         import thrember
         return lgb, thrember
     except Exception:

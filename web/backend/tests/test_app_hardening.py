@@ -230,3 +230,27 @@ def test_report_ticket_minting_itself_requires_the_real_token(fresh, monkeypatch
     assert c.post(f"/api/analyses/{rid}/report/ticket").status_code == 401
     r = c.post(f"/api/analyses/{rid}/report/ticket", headers={"X-Mal-Agent-Token": "s3cret"})
     assert r.status_code == 200 and "ticket" in r.json()
+
+
+def test_server_path_is_normalised_and_confined(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    from malagent_web.app import _resolve_server_path
+
+    inside = tmp_path / "ok" / "a.bin"
+    inside.parent.mkdir()
+    inside.write_bytes(b"x")
+    outside = tmp_path / "b.bin"
+    outside.write_bytes(b"x")
+
+    # '..' segments are collapsed before use
+    assert _resolve_server_path(str(inside.parent / ".." / "ok" / "a.bin")) == str(inside.resolve())
+
+    monkeypatch.setenv("MAL_AGENT_WEB_PATH_ROOT", str(inside.parent))
+    assert _resolve_server_path(str(inside)) == str(inside.resolve())
+    with pytest.raises(HTTPException) as exc:
+        _resolve_server_path(str(outside))
+    assert exc.value.status_code == 403
+    with pytest.raises(HTTPException):
+        _resolve_server_path(str(inside.parent / "missing.bin"))
+    with pytest.raises(HTTPException):
+        _resolve_server_path("bad\x00name")

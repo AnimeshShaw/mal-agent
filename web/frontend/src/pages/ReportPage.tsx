@@ -10,7 +10,7 @@ import { Stations } from "../components/Stations";
 import { CopyText, Notice, Panel, SectionHead } from "../components/ui";
 
 function useElapsed(since?: string | null, running = true) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -329,14 +329,14 @@ function Report({ run }: { run: RunDetail }) {
 export function ReportPage() {
   const { runId } = useParams<{ runId: string }>();
   const [run, setRun] = useState<RunDetail | null>(null);
-  const [lines, setLines] = useState<string[]>([]);
+  const [logged, setLogged] = useState<{ id: string; items: string[] }>({ id: "", items: [] });
+  const lines = logged.id === runId ? logged.items : [];
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!runId) return;
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
-    setLines([]);
     const load = () =>
       getRun(runId)
         .then((r) => {
@@ -345,7 +345,7 @@ export function ReportPage() {
           if ((r.status === "queued" || r.status === "running") && !unsubscribe) {
             unsubscribe = subscribeToProgress(
               runId,
-              (l) => setLines((prev) => [...prev, l]),
+              (l) => setLogged((prev) => ({ id: runId, items: prev.id === runId ? [...prev.items, l] : [l] })),
               () => !cancelled && load(),
             );
           }
