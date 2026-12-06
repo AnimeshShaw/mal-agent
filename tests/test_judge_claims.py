@@ -104,6 +104,10 @@ def test_claims_summary_rates():
     s = claims_summary([rec])
     assert s["uncited_rate"] == 0.5 and s["judge_unsupported_rate"] == 0.5
     assert s["attack_not_observed_rate"] == 0.5
+    # uncited claims are judged against nothing: the cited-only rate excludes them
+    assert s["cited_claims"] == 1 and s["judge_unsupported_rate_cited"] == 0.0
+    # denominators that make a 0% deterministic rate interpretable
+    assert s["claims_with_attack_id"] == 0 and s["claims_with_entity"] == 0
 
 
 def test_annotation_export_neutralises_spreadsheet_formulas(tmp_path):

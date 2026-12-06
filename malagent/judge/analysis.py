@@ -261,6 +261,7 @@ def claims_summary(records: list[dict]) -> dict:
               ("SUPPORTED", "NOT_SUPPORTED", "CONTRADICTED")]
     det = [c["deterministic"] for c in claims]
     lab = Counter(c["judge"]["label"] for c in judged)
+    cited_judged = [c for c in judged if not c["deterministic"]["uncited"]]
     return {
         "narratives": len(records), "claims": len(claims),
         "claims_per_narrative": len(claims) / max(1, len(records)),
@@ -272,6 +273,16 @@ def claims_summary(records: list[dict]) -> dict:
         "judge_unsupported_rate": (sum(v for k, v in lab.items() if k != "SUPPORTED") / len(judged))
         if judged else None,
         "judge_unparseable": len(claims) - len(judged),
+        # The judge only sees the evidence a claim cites, so an uncited claim is judged against
+        # nothing and is trivially unsupported. Report the rate over cited claims separately.
+        "cited_claims": len(cited_judged),
+        "judge_unsupported_rate_cited": (
+            sum(c["judge"]["label"] != "SUPPORTED" for c in cited_judged) / len(cited_judged))
+        if cited_judged else None,
+        # Denominators for the deterministic checks: a 0% "fabricated ATT&CK id" rate means
+        # nothing if no claim states an ATT&CK id at all.
+        "claims_with_attack_id": sum(bool(d.get("attack_ids")) for d in det),
+        "claims_with_entity": sum(bool(d.get("entities")) for d in det),
     }
 
 
@@ -353,13 +364,16 @@ def report_markdown(rep: dict) -> str:
     if rep.get("claims"):
         L += ["", "## Claim-level verification of narratives", "",
               "| Narrator__Judge | narratives | claims | uncited | invalid cite | ungrounded entity | "
-              "ATT&CK not observed | judge unsupported |", "|---|---|---|---|---|---|---|---|"]
+              "ATT&CK not observed | judge unsupported (all) | judge unsupported (cited only) | "
+              "claims w/ ATT&CK id | claims w/ entity |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for k, c in rep["claims"].items():
             if not c.get("claims"):
                 continue
             L.append(f"| {k} | {c['narratives']} | {c['claims']} | {_fmt(c['uncited_rate'], True)} | "
                      f"{_fmt(c['invalid_citation_rate'], True)} | {_fmt(c['ungrounded_entity_rate'], True)} | "
-                     f"{_fmt(c['attack_not_observed_rate'], True)} | {_fmt(c['judge_unsupported_rate'], True)} |")
+                     f"{_fmt(c['attack_not_observed_rate'], True)} | {_fmt(c['judge_unsupported_rate'], True)} | "
+                     f"{_fmt(c.get('judge_unsupported_rate_cited'), True)} (n={c.get('cited_claims', 0)}) | "
+                     f"{c.get('claims_with_attack_id', 0)} | {c.get('claims_with_entity', 0)} |")
     return "\n".join(L) + "\n"
 
 
