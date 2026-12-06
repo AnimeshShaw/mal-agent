@@ -67,15 +67,13 @@ def _resolve_server_path(raw: str) -> str:
     if "\x00" in raw:
         raise HTTPException(status_code=400, detail="invalid path")
     resolved = os.path.realpath(os.path.normpath(raw))
-    root = os.getenv("MAL_AGENT_WEB_PATH_ROOT")
-    if root:
-        root_real = os.path.realpath(root)
-        try:
-            inside = os.path.commonpath([resolved, root_real]) == root_real
-        except ValueError:  # different drives
-            inside = False
-        if not inside:
-            raise HTTPException(status_code=403, detail="path is outside the allowed directory")
+    # Confinement root: MAL_AGENT_WEB_PATH_ROOT if set, else the drive/filesystem root of the
+    # resolved path (anywhere on this machine -- the loopback default).
+    default_root = os.path.splitdrive(resolved)[0] + os.sep
+    root = os.path.realpath(os.getenv("MAL_AGENT_WEB_PATH_ROOT") or default_root)
+    prefix = root if root.endswith(os.sep) else root + os.sep
+    if not (resolved + os.sep).startswith(prefix):
+        raise HTTPException(status_code=403, detail="path is outside the allowed directory")
     if not os.path.isfile(resolved):
         raise HTTPException(status_code=400, detail=f"{raw} not found")
     return resolved
