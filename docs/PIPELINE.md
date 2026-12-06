@@ -58,12 +58,13 @@ sounding, can ever move the verdict. This is enforced by a dedicated test
 (`tests/test_llm_agents_never_score.py`), not just a design intention.
 When `EmberClassifierTool` is configured (a real, pretrained ML classifier
 — not an LLM), by default (`--fusion-mode=simple`) its score decides the
-verdict outright against a single calibrated threshold — a genuinely
-held-out 57-sample evaluation validated this achieves perfect precision/
-recall/F1, and the other eleven triage tools become evidence and
-explanation, not a vote (see `docs/ML_CLASSIFIER_PLAN.md` §11). The
+verdict outright against a single calibrated threshold — on PE files it
+is accurate (0.977 precision at 2.1% FPR on the 181 PE test samples of dataset v2), but it
+only covers PEs: on non-PE files it is out of distribution, and the other triage tools become
+evidence and explanation, not a vote. See `docs/RESEARCH.md` for the full, format-diverse
+evaluation. The
 original Confidence-Gated Evidence Fusion design (`--fusion-mode=cgef`)
-is preserved as an opt-in mode, not deleted — see §10 of the same doc.
+is preserved as an opt-in mode, not deleted — see `docs/RESEARCH.md`.
 
 ---
 
@@ -83,7 +84,7 @@ is preserved as an opt-in mode, not deleted — see §10 of the same doc.
 | **YaraMatchTool** | Matches the sample against an operator-supplied YARA rule set (community or in-house). Distinct from this project's own rule *generation*, which always runs. | YARA matching is the industry-standard way to share "here's a signature for a known threat." | Near-instant "is this a previously-catalogued threat" check. |
 | **DieTool** | Runs Detect It Easy (`diec`) — a dedicated packer/compiler/protector identification database. | Knowing a file is packed with a *specific, named* packer is a stronger, more specific signal than generic high-entropy heuristics. | Identifies *which* packer, sometimes revealing attacker tooling preferences. |
 | **VirusTotalTool** | Looks up the file's hash against VirusTotal's aggregated multi-engine reputation database. | If dozens of AV engines already flag this exact file, that's an extremely strong corroborating signal — and it only needs a hash, not the raw file. | Leverages the whole industry's detection; requires its own explicit network-egress opt-in since even a hash lookup is still egress. |
-| **EmberClassifierTool** | Runs the file's raw bytes through a pretrained EMBER2024 LightGBM classifier (trained on 3.2M real files), producing a real P(malicious) probability. | The deterministic gate's own category-counting can't tell "genuinely spans many categories because that's its real job" (`certutil.exe`, `schtasks.exe`) apart from "genuinely malicious" — a live 71-sample test showed it scoring both those tools `malicious 0.9` by mistake. A model trained on millions of real files doesn't share that specific blind spot. | **When configured, decides the verdict alone by default** (`--fusion-mode=simple`) against a single calibrated threshold — correctly, confidently cleared both of the gate's known false positives (`0.0009`/`0.0006`) in live testing, and validated with perfect precision/recall/F1 on a genuinely held-out 57-sample set. `--fusion-mode=cgef` opts into the original fusion design where the deterministic gate votes in EMBER's gray zone instead. See `docs/ML_CLASSIFIER_PLAN.md` §10-11. |
+| **EmberClassifierTool** | Runs the file's raw bytes through a pretrained EMBER2024 LightGBM classifier (trained on 3.2M real files), producing a real P(malicious) probability. | The deterministic gate's own category-counting can't tell "genuinely spans many categories because that's its real job" (`certutil.exe`, `schtasks.exe`) apart from "genuinely malicious" — a live 71-sample test showed it scoring both those tools `malicious 0.9` by mistake. A model trained on millions of real files doesn't share that specific blind spot. | **When configured, decides the verdict alone by default** (`--fusion-mode=simple`) against a single calibrated threshold — correctly, confidently cleared both of the gate's known false positives (`0.0009`/`0.0006`) in live testing, and validated with perfect precision/recall/F1 on a genuinely held-out 57-sample set. `--fusion-mode=cgef` opts into the original fusion design where the deterministic gate votes in EMBER's gray zone instead. See `docs/RESEARCH.md`. |
 
 ## Static stage — deeper, more expensive, still deterministic-first
 

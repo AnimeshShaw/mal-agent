@@ -45,7 +45,7 @@ never by an LLM's opinion.
   toward the verdict if it cites evidence that a deterministic verifier
   confirms actually exists. Ungrounded claims are shown (transparency),
   never scored.
-- 🧠 **LLMs narrate, they never judge.** A `behavioral_analyst` agent
+- 🧠 **LLM narration never scores; an LLM only decides when you opt in.** A `behavioral_analyst` agent
   writes a readable narrative from the evidence, and a `verifier_critic`
   agent fact-checks that narrative against the raw evidence — but the
   narrative's severity is hardcoded to zero weight. A regression test
@@ -177,7 +177,7 @@ McNemar significance tests) are in
 **[docs/RESEARCH.md](docs/RESEARCH.md)**; the complete raw per-sample
 output behind every number here is deposited on
 [Hugging Face](https://huggingface.co/datasets/AnimeshShaw/mal-agent-llm-adjudication-eval)
-and Mendeley Data (DOI pending) — this table is the summary, not the
+and Mendeley Data (DOI [10.17632/9ttn7c2nph.1](https://doi.org/10.17632/9ttn7c2nph.1)) — this table is the summary, not the
 whole story.
 
 | Arm | Precision | Recall | F1 | FPR | Coverage |
@@ -310,7 +310,7 @@ If you use this software, cite it via [CITATION.cff](CITATION.cff) (GitHub's
 DOI once a release is archived there. If you use the accompanying research
 (dataset v2, the evidence-bundle/routing/adjudication architecture, or any
 reported evaluation numbers), see [docs/RESEARCH.md](docs/RESEARCH.md) and
-[paper/](paper/) for the paper to cite once it's public.
+the accompanying paper (not yet public).
 
 ## Contributing
 

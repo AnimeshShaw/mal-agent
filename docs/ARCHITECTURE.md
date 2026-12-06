@@ -97,6 +97,14 @@ excluded from the number that matters.
 
 ## 4. Why an LLM narrative can never decide the verdict
 
+> **Scope.** This section is about the narrative stages (`behavioral_analyst`,
+> `verifier_critic`), which never score. A separate, **opt-in** `--fusion-mode judge`
+> sends only routed hard cases to a bounded LLM adjudicator whose answer must cite
+> tool-derived evidence (see `docs/RESEARCH.md`). The web UI and `--binary` always
+> return malicious or benign: `finalize_binary` resolves "suspicious"/"undetermined"
+> with a fixed deterministic rule and records the pipeline's own label in
+> `raw_verdict` / `decision_basis`.
+
 This is enforced twice: once by construction, once by a regression test
 that would fail if either invariant regressed.
 
@@ -185,7 +193,7 @@ against this project's own live capa+ATT&CK output.
 | `YaraMatchTool` | triage | Matches an operator-supplied YARA rule set against the sample -- distinct from `yara_gen.py`'s always-on rule *generation* | `yara-python`; never bundles rules (third-party licensing); matches count toward the corroboration gate (§6) |
 | `DieTool` | triage | Packer/protector identification via `diec -j` | `die` (Detect It Easy) CLI binary; **not live-verified** -- no real `diec` installation in this dev environment, JSON parsing modeled on documented output shape |
 | `VirusTotalTool` | triage | Hash reputation lookup | `requests`; needs `VIRUSTOTAL_API_KEY` + `EgressPolicy.allow_hash_lookup=True` (separate opt-in, §7); **not live-verified** -- no API key available in dev |
-| `EmberClassifierTool` | triage | Real P(malicious) from a pretrained EMBER2024 LightGBM classifier (3.2M training files) | `thrember` + `EMBER_MODEL_PATH`; **when configured, decides malicious/benign alone by default** (`--fusion-mode=simple`, §6a) -- `--fusion-mode=cgef` opts into the deterministic gate voting in the gray zone instead (§6b); see `docs/ML_CLASSIFIER_PLAN.md` §10-11 |
+| `EmberClassifierTool` | triage | Real P(malicious) from a pretrained EMBER2024 LightGBM classifier (3.2M training files) | `thrember` + `EMBER_MODEL_PATH`; **when configured, decides malicious/benign alone by default** (`--fusion-mode=simple`, §6a) -- `--fusion-mode=cgef` opts into the deterministic gate voting in the gray zone instead (§6b); see `docs/RESEARCH.md` |
 | `AuthenticodeTool` | triage | Signer identity (informational — *not* a trust short-circuit) | Windows-only, `Get-AuthenticodeSignature` via env-var-passed subprocess |
 | `CapaTool` | triage | Capability + ATT&CK + MBC (Malware Behavior Catalog) detection | Real capa-rules corpus; namespace-aware severity (see §6) |
 | `GhidraTool` | static | Per-function decompilation of capa-ranked functions + caller/callee call-graph edges between them | `pyghidra` in-process (not subprocess+Jython — Ghidra ≥11 doesn't bundle Jython) |
@@ -199,7 +207,7 @@ See `tests/` for the behavior each tool adapter is expected to guarantee
 
 `reporter.build_verdict()` (no LLM involved) dispatches on
 `AnalysisState.fusion_mode` (`Literal["simple","cgef"]`, default
-`"simple"` — see `docs/ML_CLASSIFIER_PLAN.md` §11 for why). Two steps
+`"simple"`). Two steps
 apply **before** that dispatch, in both modes:
 
 1. **Known-good hash match** → `benign`, high confidence, done. A
@@ -219,7 +227,7 @@ If an EMBER score is configured, it alone decides `malicious`/`benign`
 against a single calibrated threshold (`0.15`), binary, no gray zone, no
 `suspicious` outcome. This is the mode a genuinely held-out 57-sample
 evaluation validated: 45 TP, 0 FP, 12 TN, 0 FN, 0 undetermined (see
-`docs/ML_CLASSIFIER_PLAN.md` §10-11 for the numbers and the decision to
+`docs/RESEARCH.md` for the numbers and the decision to
 make this the default). The other eleven triage tools' findings become
 **evidence and explanation, not a vote** — every finding is annotated
 with what it indicates and which way it leans
@@ -234,7 +242,7 @@ identical to how it behaved before EMBER existed.
 Preserved, fully tested, not deleted — reachable via
 `--fusion-mode=cgef` (CLI) or `fusion_mode="cgef"` (`AnalysisState`),
 for the still-open "does a deterministic evidence gate ever correct a
-wrong ML score" research question (`docs/ML_CLASSIFIER_PLAN.md` §11
+wrong ML score" research question (`docs/RESEARCH.md`
 "What would resolve this either way"). In this mode, EMBER's score is
 trusted directly only in its two empirically-confident zones (`≤0.05` →
 `benign`; `≥0.30` → `malicious`, from the real 71-sample gap between
@@ -260,7 +268,7 @@ live — see the README's "Verified live" section. **This remains a
 heuristic improvement grounded in real data, not validated calibration**
 for the gray-zone gate specifically; the EMBER confident-zone thresholds
 *are* grounded in a real, measured 71-sample gap (see
-`docs/ML_CLASSIFIER_PLAN.md` for the honest caveats on that gap's own
+`docs/RESEARCH.md` for the honest caveats on that gap's own
 sample size and the held-out evaluation that led to `simple` becoming
 the default instead).
 
@@ -357,9 +365,8 @@ mal-agent doctor
 
 `--fusion-mode` selects the verdict decision method when EMBER is
 configured: `simple` (default, §6a) or `cgef` (§6b, opt-in). Note: a
-CLI reorganization is in progress (`docs/TODO.md` "Phase 7") that will
-group the existing measurement/ablation subcommands under a `research`
-namespace and add a `web` subcommand — see that doc for current status.
+CLI groups the measurement/ablation subcommands under `mal-agent research`
+and provides `mal-agent web` for the local UI.
 
 `mal-agent doctor` runs eight independent checks (pefile, capa+rules+sigs,
 Ghidra+pyghidra, Java, Ollama+model, cloud API keys, database, known-good
@@ -432,5 +439,3 @@ model, maintenance status), not recollection, before this assessment.
 ## Where to go next
 
 - **Setting it up:** `docs/SETUP.md`
-- **The research framing this grew out of:**
-  `docs/AI-Malware-Analysis-Research-and-Framework.md`
