@@ -33,3 +33,14 @@ def test_both_env_vars_set_adds_both_flags(monkeypatch):
     cmd = _capa_command("sample.bin")
     assert cmd == ["capa", "-j", "-r", "D:/Tools/capa-rules",
                    "-s", "D:/Tools/capa-sigs", "sample.bin"]
+
+
+def test_elf_samples_get_an_explicit_os(tmp_path, monkeypatch):
+    monkeypatch.delenv("CAPA_RULES_PATH", raising=False)
+    monkeypatch.delenv("CAPA_SIGS_PATH", raising=False)
+    elf = tmp_path / "a.bin"
+    elf.write_bytes(b"\x7fELF" + b"\x00" * 60)
+    pe = tmp_path / "b.bin"
+    pe.write_bytes(b"MZ" + b"\x00" * 60)
+    assert _capa_command(str(elf)) == ["capa", "-j", "--os", "linux", str(elf)]
+    assert _capa_command(str(pe)) == ["capa", "-j", str(pe)]

@@ -30,8 +30,21 @@ def _capa_command(sample_path: str) -> list[str]:
     sigs = os.getenv("CAPA_SIGS_PATH")
     if sigs:
         cmd += ["-s", sigs]
+    if _is_elf(sample_path):
+        # capa refuses ELF files whose target OS it cannot detect (statically linked or
+        # stripped malware, most of the dataset's ELFs) and exits with no JSON at all.
+        # Linux is the overwhelmingly common target; Android ELFs are still analysed.
+        cmd += ["--os", "linux"]
     cmd.append(sample_path)
     return cmd
+
+
+def _is_elf(path: str) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(4) == b"ELF"
+    except OSError:
+        return False
 
 
 def _artifact(tool: str, input_ref: str, content: bytes) -> RawArtifact:
@@ -473,7 +486,18 @@ class CapaTool:
             # (a few samples otherwise take 5+ minutes each); default unchanged.
             out = subprocess.run(_capa_command(state.sample.path), capture_output=True,
                                  timeout=int(os.getenv("MAL_AGENT_CAPA_TIMEOUT", "300")))
-            doc = _json.loads(out.stdout.decode("utf-8", "ignore"))
+            try:
+                doc = _json.loads(out.stdout.decode("utf-8", "ignore"))
+            except ValueError:
+                # capa wrote no JSON: surface its own reason instead of a bare parse error
+                err = out.stderr.decode("utf-8", "ignore")
+                reason = " ".join(ln.split("ERROR")[-1].strip(" :") for ln in err.splitlines()
+                                  if "ERROR" in ln).strip() or err.strip()[-300:]
+                raise RuntimeError(f"capa produced no JSON output ({reason[:300]})")
+        except subprocess.TimeoutExpired:
+            return StageResult(stage="triage", status="error",
+                               unresolved=["capa failed: timed out "
+                                           f"(MAL_AGENT_CAPA_TIMEOUT={os.getenv('MAL_AGENT_CAPA_TIMEOUT', '300')}s)"])
         except Exception as e:
             return StageResult(stage="triage", status="error",
                                unresolved=[f"capa failed: {e}"])
