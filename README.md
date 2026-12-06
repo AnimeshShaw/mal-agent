@@ -4,6 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/AnimeshShaw/mal-agent/actions/workflows/ci.yml"><img src="https://github.com/AnimeshShaw/mal-agent/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/AnimeshShaw/mal-agent/actions/workflows/security.yml"><img src="https://github.com/AnimeshShaw/mal-agent/actions/workflows/security.yml/badge.svg" alt="Security"></a>
+  <a href="https://github.com/AnimeshShaw/mal-agent/actions/workflows/docs.yml"><img src="https://github.com/AnimeshShaw/mal-agent/actions/workflows/docs.yml/badge.svg" alt="Docs build"></a>
+  <a href="https://github.com/AnimeshShaw/mal-agent/actions/workflows/install-smoke-test.yml"><img src="https://github.com/AnimeshShaw/mal-agent/actions/workflows/install-smoke-test.yml/badge.svg" alt="Install check"></a>
+  <a href="https://doi.org/10.17632/9ttn7c2nph.1"><img src="https://img.shields.io/badge/data%20DOI-10.17632%2F9ttn7c2nph.1-blue.svg" alt="Dataset DOI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-34d399.svg" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-38bdf8.svg" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/status-v0.1%20beta-f59e0b.svg" alt="Status: beta">
@@ -78,12 +82,15 @@ pip install -e .
 mal-agent path/to/sample --source dataset --out ./out
 ```
 
-Runs the deterministic spine (feature extraction, IOC/PE-import
-extraction, known-good hash allowlist, Authenticode check, `capa`-if-
-present), the evidence-grounding verifier, and renders all three reports.
-No external services required for this path — model and dynamic-analysis
-stages report themselves as `skipped`/`undetermined` honestly rather than
-silently degrading.
+Runs every tool that applies to the file (feature extraction, IOC and
+PE-import extraction, Authenticode, `capa`, Ghidra, FLOSS, YARA, Detect It
+Easy, the EMBER classifier), the evidence-grounding verifier, and renders
+all reports. Tools you have installed in the usual places are found
+automatically (see [Tools](docs/tools.md)); tools that are missing or do not
+apply report themselves as `skipped` with the reason, never silently.
+By default the CLI shows the pipeline's own label, which can be
+`undetermined`; add `--binary` for a strict malicious/benign answer (the web
+UI always gives one).
 
 ```bash
 mal-agent doctor
@@ -107,7 +114,8 @@ one-off research runs) is catalogued in
 ### Web UI
 
 An interactive, local alternative to the CLI's static report files —
-same verdict, same per-tool honesty (every tool shown as ran/skipped/
+always a malicious/benign answer (with the reason, and a LOW COVERAGE
+warning when evidence is thin), same per-tool honesty (every tool shown as ran/skipped/
 error with a real reason, every finding tagged supports-malicious/
 supports-benign/neutral), live in the browser instead of a text dump.
 
@@ -299,9 +307,15 @@ analysis).
 
 ## Documentation
 
-Full index: [docs/README.md](docs/README.md). Highlights:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how it works),
-[docs/SETUP.md](docs/SETUP.md) (install).
+Read it as a website: **<https://animeshshaw.github.io/mal-agent/>**.
+The pages, in the order most people need them:
+
+- [Getting started](docs/getting-started.md) – install and first run
+- [Using the web UI](docs/web-ui.md) – the yes/no answer and what each tab shows
+- [Tools](docs/tools.md) – what runs, what it needs, where it is found
+- [Troubleshooting](docs/troubleshooting.md) – the common problems
+- [CLI reference](docs/CLI.md), [Architecture](docs/ARCHITECTURE.md),
+  [Pipeline](docs/PIPELINE.md), [Research and benchmarks](docs/RESEARCH.md)
 
 ## Citing this work
 
