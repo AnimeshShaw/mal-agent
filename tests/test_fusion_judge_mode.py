@@ -19,9 +19,15 @@ def _state(file_type="unknown", ember=0.9, mode="judge"):
                   EvidenceRecord(evidence_id="e_fmt", artifact_id="a", locator="format:type",
                                  excerpt="script_js" if file_type != "PE" else "pe"),
                   EvidenceRecord(evidence_id="e_ind", artifact_id="a",
-                                 locator="script:indicator:execution:shell_exec", excerpt="WScript.Shell")]
+                                 locator="script:indicator:execution:shell_exec", excerpt="WScript.Shell"),
+                  # a genuinely tool-computed fact (a length, not text copied from the sample)
+                  EvidenceRecord(evidence_id="e_len", artifact_id="a",
+                                 locator="script:indicator:anti-analysis:long_line", excerpt="9000 chars")]
     s.findings = [Finding(finding_id="f1", claim="shell exec", category="capability", severity="medium",
                           confidence=0.6, evidence=["e_ind"], grounded=True, source_stage="triage"),
+                  Finding(finding_id="f_len", claim="very long line", category="capability",
+                          severity="low", confidence=0.5, evidence=["e_len"], grounded=True,
+                          source_stage="triage"),
                   Finding(finding_id="f_em", claim="ember", category="capability", severity="info",
                           evidence=["e_em"], grounded=True, source_stage="triage")]
     s.stage_results = [StageResult(stage="triage", status="ok")]
@@ -35,9 +41,10 @@ class _Judge:
         self.verdict, self.cite_tool = verdict, cite_tool
 
     def generate(self, system, prompt, **kw):
-        # find the alias of the tool-derived indicator in the rendered prompt
+        # alias of the tool-derived fact in the rendered prompt (the shell_exec indicator is
+        # sample-copied text and no longer counts as tool-derived)
         alias = next(line.split("]")[0].strip("[") for line in prompt.splitlines()
-                     if "script:indicator" in line)
+                     if "long_line" in line)
         return GenResult(text=json.dumps({"verdict": self.verdict, "confidence": 0.8,
                                           "cited": [alias], "rationale": "shell exec"}),
                          provider="fake", model="judge-1")
