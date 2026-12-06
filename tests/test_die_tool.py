@@ -25,7 +25,8 @@ def _state():
 
 
 def test_skips_when_die_not_on_path(monkeypatch):
-    monkeypatch.setattr("shutil.which", lambda name: None)
+    monkeypatch.delenv("DIEC_PATH", raising=False)  # may be set by CLI auto-discovery in-process
+    monkeypatch.setattr("shutil.which", lambda name, *a, **k: None)
     sr = DieTool().run(_state())
     assert sr.status == "skipped"
 

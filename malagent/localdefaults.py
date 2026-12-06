@@ -62,11 +62,12 @@ def apply_local_defaults(environ: Optional[dict] = None, roots: Optional[list[Pa
         if hit:
             env[var] = str(hit)
             applied[var] = str(hit)
-    # Detect It Easy's CLI (`diec`) is found via PATH; add its folder for this process only.
-    if not shutil.which("diec", path=env.get("PATH")):
+    # Detect It Easy's CLI: point DIEC_PATH at the one executable. PATH is never modified, so
+    # nothing else in the tools folder can shadow a system command.
+    if not env.get("DIEC_PATH") and not shutil.which("diec", path=env.get("PATH")):
         exe = "diec.exe" if os.name == "nt" else "diec"
         hit = next((r / "die" / exe for r in roots if (r / "die" / exe).is_file()), None)
         if hit:
-            env["PATH"] = str(hit.parent) + os.pathsep + env.get("PATH", "")
-            applied["PATH"] = f"{hit.parent} (for diec)"
+            env["DIEC_PATH"] = str(hit)
+            applied["DIEC_PATH"] = str(hit)
     return applied

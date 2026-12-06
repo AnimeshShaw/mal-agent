@@ -20,6 +20,8 @@ adversarial, calibration, significance tests) in
 
 | Arm | Precision | Recall | F1 | FPR | Coverage |
 |---|---|---|---|---|---|
+| Label everything malicious | 0.490 | 1.000 | 0.658 | 100% | 100% |
+| EMBER + simple rule, no LLM | 0.706 | 0.868 | 0.779 | 34.9% | 100% |
 | EMBER2024 alone (PE, no LLM) | 0.983 | 0.338 | 0.503 | 1.9% | 32.5% |
 | Hybrid[qwen3:8b] (local) | 0.886 | 0.766 | 0.822 | 11.5% | **84.9%** |
 | Hybrid[gemma4:12b] (local) | 0.953 | 0.728 | 0.825 | 8.3% | 57.0% |
@@ -29,6 +31,8 @@ adversarial, calibration, significance tests) in
 
 - **[Getting Started](getting-started.md)** — 30-second path, full
   install, web UI. Start here.
+- **[Using the Web UI](web-ui.md)** — the yes/no answer and what each tab shows
+- **[Tools](tools.md)** — what runs, what it needs, where it is found
 - **[CLI Reference](CLI.md)** — every command and flag
 - **[Architecture](ARCHITECTURE.md)** — how it's put together and why
 - **[Pipeline](PIPELINE.md)** — the exact tool-by-tool flow

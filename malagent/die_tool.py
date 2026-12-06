@@ -13,6 +13,7 @@ JSON parsing here is modeled on DIE's documented `-j` output shape; if
 the real schema differs, this needs a real-installation pass to
 correct."""
 from __future__ import annotations
+import os
 import json
 import shutil
 import subprocess
@@ -26,13 +27,22 @@ from .tools import _artifact, _id
 _PACKING_TYPES = {"packer", "protector", "cryptor"}
 
 
+def _diec_path():
+    """Absolute path of the diec executable: DIEC_PATH if it names a file, else PATH."""
+    explicit = os.getenv("DIEC_PATH")
+    if explicit and os.path.isfile(explicit):
+        return explicit
+    return shutil.which("diec")
+
+
 class DieTool:
     """Triage-stage tool: packer/protector identification via `diec -j`.
     See module docstring for why this isn't live-verified."""
     name = "die"
 
     def run(self, state: AnalysisState) -> StageResult:
-        if not shutil.which("diec"):
+        diec = _diec_path()
+        if not diec:
             return StageResult(
                 stage="triage", status="skipped",
                 unresolved=["Packer/compiler identification not performed: 'diec' "
@@ -40,7 +50,7 @@ class DieTool:
                 notes="install from https://github.com/horsicq/DIE-engine")
 
         try:
-            result = subprocess.run(["diec", "-j", state.sample.path],
+            result = subprocess.run([diec, "-j", state.sample.path],
                                     capture_output=True, timeout=30)
             doc = json.loads(result.stdout.decode("utf-8", "ignore"))
         except Exception as e:

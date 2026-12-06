@@ -39,12 +39,15 @@ theme:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Using the Web UI: web-ui.md
+  - Tools: tools.md
   - Turn On More: FEATURES.md
   - CLI Reference: CLI.md
   - Architecture: ARCHITECTURE.md
   - Pipeline: PIPELINE.md
   - Research & Benchmarks: RESEARCH.md
   - Full Setup Guide: SETUP.md
+  - Troubleshooting: troubleshooting.md
 
 markdown_extensions:
   - admonition

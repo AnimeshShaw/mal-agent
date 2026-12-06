@@ -61,7 +61,7 @@ def test_local_defaults_find_yara_rules_and_diec(tmp_path):
     env = {"PATH": ""}
     got = apply_local_defaults(env, roots=[tmp_path], repo=tmp_path)
     assert env["YARA_RULES_PATH"].endswith("yara-rules-core.yar")
-    assert "PATH" in got and str(tmp_path / "die") in env["PATH"]
+    assert env["DIEC_PATH"].endswith(exe) and env["PATH"] == "" and "DIEC_PATH" in got
 
 
 def test_known_good_allowlist_is_never_auto_discovered(tmp_path):
