@@ -477,14 +477,21 @@ def finalize_binary(state: AnalysisState, verdict: Verdict) -> Verdict:
         label, why, conf = "malicious", "named threat-intel match", 0.9
     elif verdict.verdict == "suspicious":
         label, why, conf = "malicious", "corroborated capability evidence (pipeline said 'suspicious')", 0.6
-    elif _is_validly_signed(grounded, state):
-        label, why, conf = "benign", ("valid Authenticode signature and no named threat-intel "
-                                      "match"), 0.6
-    elif n_med >= _BINARY_MIN_MEDIUM_FINDINGS:
+    elif n_med >= _BINARY_MIN_MEDIUM_FINDINGS * (2 if _is_validly_signed(grounded, state) else 1):
+        # a valid signature raises the bar (admin tools legitimately match capabilities) but
+        # does not exempt a file: many corroborated findings still convict it
         label, why, conf = "malicious", f"{n_med} medium-or-higher grounded findings", 0.55
+    elif _is_validly_signed(grounded, state):
+        label, why, conf = "benign", ("valid Authenticode signature, no named threat-intel "
+                                      "match and few findings"), 0.6
     else:
         label, why, conf = "benign", (f"only {n_med} medium-or-higher grounded finding(s); "
                                       f"no corroborated malicious evidence"), 0.55
+    if label == "benign" and not verdict.evidence_complete:
+        # a benign call with no completed deep-analysis tool is a weak call: say so, and
+        # lower the confidence, instead of presenting it like a covered one
+        conf = 0.4
+        why += " [LOW COVERAGE: no deep-analysis tool completed, treat this as unverified]"
     return verdict.model_copy(update={
         "verdict": label, "confidence": conf, "raw_verdict": verdict.verdict,
         "decision_basis": f"forced binary call: {why}"})

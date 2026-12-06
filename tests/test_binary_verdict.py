@@ -36,6 +36,28 @@ def test_two_medium_findings_is_malicious_one_is_benign():
     assert finalize_binary(_state(0), _undet(_state(0))).verdict == "benign"
 
 
+def test_benign_without_coverage_is_flagged_and_low_confidence():
+    s = _state(0)
+    out = finalize_binary(s, _undet(s))
+    assert out.verdict == "benign" and out.confidence <= 0.4 and "LOW COVERAGE" in out.decision_basis
+    covered = finalize_binary(s, _undet(s).model_copy(update={"evidence_complete": True}))
+    assert covered.verdict == "benign" and covered.confidence > 0.4 and "LOW COVERAGE" not in covered.decision_basis
+
+
+def test_valid_signature_raises_the_bar_but_does_not_exempt(monkeypatch):
+    import malagent.reporter as R
+    monkeypatch.setattr(R, "_is_validly_signed", lambda g, st: True)
+    assert finalize_binary(_state(2), _undet(_state(2))).verdict == "benign"
+    assert finalize_binary(_state(4), _undet(_state(4))).verdict == "malicious"
+
+
+def test_known_good_allowlist_is_never_auto_discovered(tmp_path):
+    (tmp_path / "known_good_hashes.csv").write_text("x")
+    env = {}
+    apply_local_defaults(env, roots=[tmp_path], repo=tmp_path)
+    assert "KNOWN_GOOD_HASHES_PATH" not in env
+
+
 def test_suspicious_becomes_malicious_and_committed_verdicts_are_kept():
     s = _state(1)
     assert finalize_binary(s, Verdict(sample_sha256="a" * 64, verdict="suspicious")).verdict == "malicious"
