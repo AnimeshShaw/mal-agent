@@ -50,6 +50,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from typing import Optional
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -136,7 +137,40 @@ def walk_defang(obj, path_hint: str = ""):
     return obj
 
 
-def process_jsonl(src: Path, dst: Path) -> int:
+# ----------------------------------------------------------------------------
+# Owner-identifier redaction. Benign samples were taken from the author's own machine, so LNK
+# files and paths carry that machine's username, hostname and account SID. The literals to
+# strip live in an UNTRACKED file (one per line; '#' comments) so this public script does not
+# itself publish them. After writing, every output file is re-scanned and the run FAILS if a
+# literal survives.
+REDACTIONS_FILE = REPO / "deposit_redactions.txt"
+REDACTED = "<REDACTED>"
+
+
+def load_redactions(path: Path = REDACTIONS_FILE) -> list[str]:
+    if not path.is_file():
+        return []
+    out = [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines()]
+    return sorted({ln for ln in out if ln and not ln.startswith("#")}, key=len, reverse=True)
+
+
+def redact_literals(text: str, literals: list[str]) -> str:
+    """Case-insensitive literal removal; longest literals first so a SID is removed whole."""
+    for lit in literals:
+        text = re.sub(re.escape(lit), REDACTED, text, flags=re.IGNORECASE)
+    return text
+
+
+def find_leftovers(root: Path, literals: list[str]) -> list[tuple[str, str]]:
+    bad = []
+    for f in root.rglob("*"):
+        if f.is_file() and f.suffix.lower() in (".json", ".jsonl", ".md", ".csv", ".txt"):
+            low = f.read_text(encoding="utf-8", errors="replace").lower()
+            bad += [(str(f.relative_to(root)), lit) for lit in literals if lit.lower() in low]
+    return bad
+
+
+def process_jsonl(src: Path, dst: Path, literals: Optional[list[str]] = None) -> int:
     dst.parent.mkdir(parents=True, exist_ok=True)
     n = 0
     with open(src, encoding="utf-8") as fin, open(dst, "w", encoding="utf-8") as fout:
@@ -145,15 +179,17 @@ def process_jsonl(src: Path, dst: Path) -> int:
             if not line:
                 continue
             rec = json.loads(line)
-            fout.write(json.dumps(walk_defang(rec), ensure_ascii=False) + "\n")
+            fout.write(redact_literals(json.dumps(walk_defang(rec), ensure_ascii=False),
+                                       literals or []) + "\n")
             n += 1
     return n
 
 
-def process_bundle(src: Path, dst: Path) -> None:
+def process_bundle(src: Path, dst: Path, literals: Optional[list[str]] = None) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     rec = json.loads(src.read_text(encoding="utf-8"))
-    dst.write_text(json.dumps(walk_defang(rec), ensure_ascii=False), encoding="utf-8")
+    dst.write_text(redact_literals(json.dumps(walk_defang(rec), ensure_ascii=False), literals or []),
+                   encoding="utf-8")
 
 
 def process_manifest(src: Path, dst: Path) -> int:
@@ -180,9 +216,16 @@ def process_manifest(src: Path, dst: Path) -> int:
 
 def main() -> int:
     out = REPO / "research_out" / "deposit"
+    literals = load_redactions()
+    if not literals:
+        print("WARNING: no deposit_redactions.txt -- owner username/hostname/SID will NOT be scrubbed")
+    # hand-written files in the deposit tree survive a rebuild
+    keep = {n: (out / n).read_bytes() for n in ("DATASET_CARD.md", "LICENSE") if (out / n).is_file()}
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    for name, data in keep.items():
+        (out / name).write_bytes(data)
 
     print("[1/5] manifest ...")
     n = process_manifest(REPO / "dataset" / "manifest_v2.csv", out / "manifest.csv")
@@ -192,7 +235,7 @@ def main() -> int:
     bundles_dir = REPO / "bundles" / "v2"
     n = 0
     for f in sorted(bundles_dir.glob("*.json")):
-        process_bundle(f, out / "bundles" / f.name)
+        process_bundle(f, out / "bundles" / f.name, literals)
         n += 1
     print(f"      {n} bundles -> bundles/ (defanged)")
 
@@ -202,7 +245,7 @@ def main() -> int:
         if not src_dir.is_dir():
             continue
         for f in sorted(src_dir.glob("*.jsonl")):
-            n = process_jsonl(f, out / "experiments" / exp / f.name)
+            n = process_jsonl(f, out / "experiments" / exp / f.name, literals)
             print(f"      {exp}/{f.name}: {n} records (defanged)")
 
     print("[4/5] aggregated report ...")
@@ -219,6 +262,13 @@ def main() -> int:
         shutil.copy2(stats_src, out / "report" / "figures_stats.json")
     print("      copied figures_stats.json")
 
+    leftovers = find_leftovers(out, literals)
+    if leftovers:
+        print(f"\nFAILED: {len(leftovers)} owner identifier(s) survive in the deposit tree:")
+        for rel, lit in leftovers[:10]:
+            print(f"  {rel}: {lit[:4]}...")
+        return 1
+    print(f"      redaction check passed ({len(literals)} identifier(s), none left in the tree)")
     print(f"\nDone. Deposit-ready tree at: {out}")
     return 0
 

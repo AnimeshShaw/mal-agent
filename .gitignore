@@ -56,3 +56,6 @@ bundles_build.log
 # notes, not project content.
 /research_notes/
 /reports/
+
+# owner identifiers for the dataset-deposit scrub
+deposit_redactions.txt
